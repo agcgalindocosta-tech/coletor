@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#003B7A">
+<meta name="description" content="Coletor e Conferência de Preço online com importação PDF, scanner e base local.">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Coletor e Conferência de Preço Online</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+
+<style>
+:root{
+  --azul:#003B7A;--azul2:#0058B8;--amarelo:#FFD400;--preto:#10131A;--branco:#fff;
+  --vermelho:#d93025;--verde:#0f9d58;--cinza:#f7f9fc;--shadow:0 18px 45px rgba(0,0,0,.23)
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font-family:Arial,Helvetica,sans-serif;background:#061733;color:#fff}
+body{background:radial-gradient(circle at 12% 0%,rgba(255,212,0,.25),transparent 30%),linear-gradient(160deg,#001d3d,#004a99 58%,#061733)}
+button,input{font-family:inherit}
+.app{width:min(100%,540px);margin:0 auto;min-height:100vh;display:flex;flex-direction:column;padding:12px;gap:10px}
+.topbar{background:linear-gradient(135deg,var(--azul),var(--azul2));border-radius:20px;padding:14px;box-shadow:var(--shadow);overflow:hidden;position:relative}
+.topbar:after{content:"";position:absolute;right:-55px;top:-55px;width:150px;height:150px;background:rgba(255,212,0,.22);border-radius:50%}
+.brand{position:relative;z-index:1;display:flex;align-items:center;gap:12px}
+.logo{width:52px;height:52px;border-radius:16px;background:var(--amarelo);color:var(--azul);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:24px}
+.title h1{margin:0;font-size:19px;line-height:1.05}
+.title p{margin:4px 0 0;color:#d8e8ff;font-size:12px}
+.statusline{position:relative;z-index:1;margin-top:12px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.pill{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:8px;text-align:center}
+.pill strong{display:block;color:var(--amarelo);font-size:15px}.pill span{font-size:10px;color:#e8f2ff}
+.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;background:rgba(255,255,255,.08);border-radius:18px;padding:6px}
+.tab{border:0;border-radius:14px;padding:11px 6px;font-weight:900;background:transparent;color:#d8e8ff;font-size:12px}.tab.active{background:var(--amarelo);color:var(--azul)}
+.panel{display:none;background:rgba(255,255,255,.96);color:var(--preto);border-radius:22px;box-shadow:var(--shadow);padding:12px;flex:1}.panel.active{display:flex;flex-direction:column;gap:12px}
+.terminal{background:#001b3f;border-radius:22px;min-height:330px;border:5px solid var(--amarelo);overflow:hidden}
+.terminal-head{background:linear-gradient(90deg,var(--azul),#002b5c);padding:10px 12px;display:flex;justify-content:space-between;color:#fff;font-weight:900;font-size:13px;text-transform:uppercase}.terminal-head span:last-child{color:var(--amarelo)}
+.display{padding:16px 14px 18px;min-height:278px;display:flex;flex-direction:column;justify-content:space-between}
+.query-box{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:10px}
+.query-box input{height:50px;border-radius:15px;border:2px solid #d5dbe7;padding:0 13px;font-size:18px;font-weight:800;outline:none}
+.btn-icon{border:0;background:var(--amarelo);color:var(--azul);font-weight:900;border-radius:15px;padding:0 14px}
+.product-card{background:#fff;border-radius:18px;padding:15px;border:2px solid #e4e9f2;min-height:174px;display:flex;flex-direction:column;justify-content:space-between}
+.notfound{align-items:center;text-align:center;justify-content:center;color:#607089}
+.prod-name{font-size:22px;line-height:1.05;font-weight:900;color:#071b39;text-transform:uppercase;word-break:break-word}
+.prod-code{font-size:13px;color:#33445c;margin-top:8px;font-weight:800}
+.price-row{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:10px}
+.sale-price{color:var(--azul);font-weight:900;letter-spacing:-2px;line-height:.82;font-size:54px;white-space:nowrap}.sale-price small{font-size:22px;vertical-align:super;letter-spacing:-1px}
+.cost{text-align:right;background:#eef6ff;border-radius:14px;padding:8px 9px;min-width:92px;border:1px solid #d7e7fb}.cost span{display:block;font-size:10px;color:#607089;font-weight:900;text-transform:uppercase}.cost strong{font-size:19px;color:#111}
+.actions-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.action{border:0;border-radius:15px;background:#edf3fb;color:#08224a;padding:13px 8px;font-size:13px;font-weight:900;border:1px solid #dce6f2}.action.primary{background:var(--azul);color:#fff}.action.warn{background:var(--amarelo);color:var(--azul)}.action.danger{background:#ffe8e5;color:var(--vermelho)}.action.green{background:#e8f7ef;color:#09713f}
+.form-card{background:#f7f9fc;border:1px solid #e0e7f1;border-radius:18px;padding:12px}.form-card h2{margin:0 0 8px;font-size:17px;color:#071b39}.hint{font-size:12px;color:#5d6b7f;line-height:1.35;margin:6px 0 0}
+.file{border:2px dashed #b7c5d9;border-radius:17px;background:#fff;padding:14px;text-align:center}.file input{width:100%;font-size:13px}
+.layout-box{background:#fff;border:1px solid #dce6f2;border-radius:14px;padding:8px;margin-top:8px;font-size:12px;color:#25354a;line-height:1.45}.layout-box b{color:#003b7a}
+.manual-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.manual-grid input{min-width:0;height:45px;border-radius:13px;border:2px solid #d5dbe7;padding:0 10px;font-weight:800;font-size:14px}.manual-grid .full{grid-column:1/-1}
+.list{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto}.item{background:#fff;border:1px solid #e1e7f0;border-radius:15px;padding:10px;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}.item strong{font-size:13px;color:#071b39;text-transform:uppercase}.item small{display:block;color:#607089;font-weight:800;margin-top:3px}.mini-price{font-size:18px;color:var(--azul);font-weight:900}
+.msg{border-radius:14px;padding:10px;font-size:12px;font-weight:800;display:none}.msg.ok{display:block;background:#e8f7ef;color:#09713f;border:1px solid #bfe8d2}.msg.err{display:block;background:#ffeceb;color:#a8261d;border:1px solid #ffc8c4}.msg.info{display:block;background:#edf4ff;color:#124b8f;border:1px solid #cfe0ff}
+.debug{display:none;background:#111;color:#e8e8e8;border-radius:12px;padding:8px;font-size:11px;white-space:pre-wrap;max-height:180px;overflow:auto;margin-top:8px}
+.footer{text-align:center;color:rgba(255,255,255,.72);font-size:11px;padding:2px 0 8px}
+.reader-overlay{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:20;display:none;align-items:center;justify-content:center;padding:14px}.reader-box{width:min(100%,520px);background:#fff;border-radius:20px;padding:12px;color:#111}.reader-video{width:100%;border-radius:16px;background:#000;max-height:55vh;display:none}.reader-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+@media(max-width:380px){.prod-name{font-size:19px}.sale-price{font-size:46px}.title h1{font-size:18px}}
+
+.logo-real{
+  width:64px;
+  height:64px;
+  border-radius:16px;
+  background:#fff;
+  object-fit:contain;
+  padding:5px;
+  box-shadow:0 8px 18px rgba(0,0,0,.25);
+}
+@media(max-width:380px){
+  .logo-real{width:58px;height:58px}
+}
+
+</style>
+</head>
+<body>
+<div class="app">
+<header class="topbar"><div class="brand"><img class="logo-real" src="logo-nosso-mercadao.png" alt="nosso mercadão"><div class="title"><h1>Coletor e Conferência de Preço</h1><p>nosso mercadão • PDF • Scanner • Base local</p></div></div><div class="statusline"><div class="pill"><strong id="totalItens">0</strong><span>ITENS</span></div><div class="pill"><strong id="totalConf">0</strong><span>CONFERIDOS</span></div><div class="pill"><strong id="dbDate">--</strong><span>BASE</span></div></div></header>
+<nav class="tabs"><button class="tab active" onclick="showTab('consulta',this)">Consulta</button><button class="tab" onclick="showTab('importar',this)">Importar PDF</button><button class="tab" onclick="showTab('base',this)">Base</button></nav>
+
+<main id="consulta" class="panel active">
+<section class="terminal"><div class="terminal-head"><span>Consulta de Preço</span><span>Base Local</span></div><div class="display"><div><div class="query-box"><input id="searchInput" autocomplete="off" placeholder="Digite ou leia o código..." oninput="buscar()"><button class="btn-icon" onclick="buscar(true)">OK</button></div><div id="result" class="product-card notfound"><div><div class="prod-name">IMPORTE O PDF OU PESQUISE UM PRODUTO</div><div class="prod-code">Busca por produto ou código de barras</div></div></div></div><div class="actions-grid"><button class="action primary" onclick="abrirLeitor()">📷 Scanner</button><button class="action warn" onclick="marcarConferido()">✓ Conferir</button></div></div></section>
+<div id="msgConsulta" class="msg info">Online em HTTPS libera câmera ao vivo. Leitor físico funciona como teclado.</div>
+</main>
+
+<section id="importar" class="panel">
+<div class="form-card">
+<h2>Importar PDF</h2>
+<div class="file"><input type="file" id="fileInput" accept=".pdf,application/pdf" onchange="importarPDF(event)"><p class="hint">Importa todas as páginas, sem limite fixo de itens na base local.</p></div>
+<div class="layout-box"><b>Layout do PDF:</b><br>Produto &nbsp;&nbsp; Codigo de Barras &nbsp;&nbsp; Custo Com Imposto &nbsp;&nbsp; Preco Venda<br><br>O PDF precisa ter texto selecionável. Se for imagem escaneada, será necessário OCR.</div>
+<div id="msgImport" class="msg"></div>
+<pre id="debugBox" class="debug"></pre>
+</div>
+<div class="form-card"><h2>Cadastro rápido manual</h2><div class="manual-grid"><input class="full" id="mProduto" placeholder="Produto"><input id="mCodigo" placeholder="Código barras"><input id="mCusto" placeholder="Custo com imposto"><input id="mVenda" placeholder="Preço venda"><button class="action primary full" onclick="salvarManual()">Salvar / Atualizar item</button></div></div>
+</section>
+
+<section id="base" class="panel">
+<div class="form-card"><h2>Backup e manutenção</h2><div class="actions-grid"><button class="action primary" onclick="baixarBackup()">Baixar backup</button><button class="action" onclick="document.getElementById('restoreInput').click()">Restaurar</button><button class="action warn" onclick="exportarTxt()">Exportar TXT</button><button class="action danger" onclick="apagarBase()">Apagar base</button></div><input type="file" id="restoreInput" accept=".json" style="display:none" onchange="restaurarBackup(event)"><div id="msgBase" class="msg"></div></div>
+<div class="form-card"><h2>Produtos da base</h2><input id="filterList" placeholder="Filtrar lista..." oninput="renderLista()" style="width:100%;height:44px;border-radius:13px;border:2px solid #d5dbe7;padding:0 10px;font-weight:800;margin-bottom:8px"><div id="lista" class="list"></div></div>
+</section>
+<div class="footer">Desenvolvido Galindo@2026 • Base local IndexedDB</div>
+</div>
+
+<div class="reader-overlay" id="readerOverlay">
+  <div class="reader-box">
+    <video id="video" class="reader-video" autoplay playsinline muted></video>
+    <div style="background:#edf4ff;border:1px solid #cfe0ff;border-radius:14px;padding:10px;margin-bottom:10px">
+      <strong style="display:block;color:#003b7a;font-size:13px">Scanner do código de barras</strong>
+      <span id="cameraHint" style="display:block;color:#33445c;font-size:12px;margin-top:3px">Online em HTTPS: use câmera ao vivo. Também pode tirar/anexar foto.</span>
+    </div>
+    <div class="reader-buttons">
+      <button class="action primary" onclick="abrirCameraAoVivo()">Câmera ao vivo</button>
+      <button class="action" onclick="tirarFotoCodigo()">Tirar foto</button>
+      <button class="action" onclick="document.getElementById('barcodeImageInput').click()">Anexar imagem</button>
+      <button class="action danger" onclick="fecharLeitor()">Fechar</button>
+    </div>
+    <input type="file" id="barcodeImageInput" accept="image/*" capture="environment" style="display:none" onchange="lerCodigoImagem(event)">
+    <canvas id="barcodeCanvas" style="display:none"></canvas>
+  </div>
+</div>
+
+<script>
+if(window.pdfjsLib){
+  try{
+    pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  }catch(e){}
+}
+const DB_NAME="coletor_preco_online_db_v2";
+const DB_STORE="produtos";
+const META_KEY="coletor_preco_online_meta_v2";
+let produtos=[],ultimoEncontrado=null,stream=null,detector=null,dbInstance=null;
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+}
+
+function money(v){let n=Number(String(v).replace(",",".").replace(/[^\d.-]/g,""));if(!isFinite(n))n=0;return n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});}
+function parsePrice(v){if(v==null)return 0;let s=String(v).trim().replace(/R\$/gi,"").replace(/\s/g,"");if(s.includes(",")&&s.includes("."))s=s.replace(/\./g,"").replace(",",".");else if(s.includes(","))s=s.replace(",",".");const n=parseFloat(s.replace(/[^\d.-]/g,""));return isFinite(n)?n:0;}
+function norm(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}
+function onlyDigits(s){return String(s||"").replace(/\D/g,"")}
+function splitPreco(valor){const f=money(valor).replace("R$","").trim().split(",");return{inteiro:f[0],cents:f[1]||"00"}}
+function abrirDB(){
+  return new Promise((resolve,reject)=>{
+    if(dbInstance){resolve(dbInstance);return;}
+    const req=indexedDB.open(DB_NAME,1);
+    req.onupgradeneeded=(ev)=>{
+      const db=ev.target.result;
+      if(!db.objectStoreNames.contains(DB_STORE)){
+        db.createObjectStore(DB_STORE,{keyPath:"codigo"});
+      }
+    };
+    req.onsuccess=()=>{dbInstance=req.result;resolve(dbInstance);};
+    req.onerror=()=>reject(req.error);
+  });
+}
+
+async function salvarProdutosIndexedDB(lista){
+  const db=await abrirDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(DB_STORE,"readwrite");
+    const store=tx.objectStore(DB_STORE);
+    store.clear();
+    for(const p of lista){
+      if(p && p.codigo) store.put(p);
+    }
+    tx.oncomplete=()=>resolve();
+    tx.onerror=()=>reject(tx.error);
+  });
+}
+
+async function carregarProdutosIndexedDB(){
+  const db=await abrirDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(DB_STORE,"readonly");
+    const store=tx.objectStore(DB_STORE);
+    const req=store.getAll();
+    req.onsuccess=()=>resolve(req.result||[]);
+    req.onerror=()=>reject(req.error);
+  });
+}
+
+async function apagarProdutosIndexedDB(){
+  const db=await abrirDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(DB_STORE,"readwrite");
+    tx.objectStore(DB_STORE).clear();
+    tx.oncomplete=()=>resolve();
+    tx.onerror=()=>reject(tx.error);
+  });
+}
+
+async function migrarLocalStorageAntigo(){
+  try{
+    const antigo=localStorage.getItem("coletor_preco_online_base_v1");
+    if(antigo){
+      const arr=JSON.parse(antigo);
+      if(Array.isArray(arr) && arr.length){
+        await salvarProdutosIndexedDB(arr);
+        localStorage.removeItem("coletor_preco_online_base_v1");
+      }
+    }
+  }catch(e){}
+}
+
+async function save(){
+  try{
+    await salvarProdutosIndexedDB(produtos);
+    localStorage.setItem(META_KEY,JSON.stringify({updatedAt:new Date().toISOString()}));
+    updateStatus();
+    renderLista();
+  }catch(e){
+    msg("msgBase","Erro ao salvar no IndexedDB: "+(e&&e.message?e.message:e),"err");
+    msg("msgImport","Erro ao salvar no IndexedDB. Verifique espaço livre do navegador.","err");
+  }
+}
+
+async function load(){
+  try{
+    await migrarLocalStorageAntigo();
+    produtos=await carregarProdutosIndexedDB();
+    produtos.sort((a,b)=>String(a.produto||"").localeCompare(String(b.produto||"")));
+  }catch(e){
+    produtos=[];
+    console.error(e);
+  }
+  updateStatus();
+  renderLista();
+}
+function updateStatus(){let meta={};try{meta=JSON.parse(localStorage.getItem(META_KEY)||"{}")}catch(e){}document.getElementById("totalItens").textContent=produtos.length;document.getElementById("totalConf").textContent=produtos.filter(p=>p.conferido).length;document.getElementById("dbDate").textContent=meta.updatedAt?new Date(meta.updatedAt).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}):"--";}
+function showTab(id,btn){fecharLeitor();document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));document.getElementById(id).classList.add("active");document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));btn.classList.add("active");if(id==="base")renderLista();}
+function msg(id,text,type="ok"){const el=document.getElementById(id);el.className="msg "+type;el.textContent=text;setTimeout(()=>{el.className="msg"},12000);}
+
+async function importarPDF(ev){
+ const file=ev.target.files[0]; if(!file)return;
+ if(!window.pdfjsLib){msg("msgImport","Leitor PDF não carregou. Verifique sua internet e recarregue a página.","err");return;}
+ msg("msgImport","Lendo PDF em todas as páginas. Aguarde...","info");
+ const debug=[];
+ try{
+  const data=await file.arrayBuffer();
+  const pdf=await pdfjsLib.getDocument({data, useSystemFonts:true}).promise;
+  let novos=[],ignoradas=0,totalLinhas=0;
+  for(let p=1;p<=pdf.numPages;p++){
+   const page=await pdf.getPage(p);
+   const content=await page.getTextContent({normalizeWhitespace:true, disableCombineTextItems:false});
+   const itens=content.items.map(it=>({str:String(it.str||"").trim(),x:Number(it.transform[4]||0),y:Number(it.transform[5]||0),w:Number(it.width||0)})).filter(i=>i.str);
+   const ret=extrairProdutosPagina(itens);
+   novos.push(...ret.produtos); ignoradas+=ret.ignoradas; totalLinhas+=ret.totalLinhas;
+   debug.push(`Página ${p}: ${ret.produtos.length} produtos | ${ret.totalLinhas} linhas`);
+  }
+  gravarImportacao(novos,ignoradas,totalLinhas,"msgImport",debug);
+ }catch(e){
+  document.getElementById("debugBox").style.display="block";
+  document.getElementById("debugBox").textContent="Erro técnico: "+(e&&e.message?e.message:String(e));
+  msg("msgImport","Falha ao abrir o PDF. Confira se não está protegido por senha e gere novamente em PDF pesquisável.","err");
+ }
+}
+
+function ehCabecalhoOuLixo(texto){
+ const t=norm(texto);
+ return !t||t.includes("cadastro de relatorio")||t.startsWith("data ")||t.includes("produto codigo")||(t.includes("codigo de barras")&&t.includes("preco"))||t.includes("custo com imposto")||t.includes("preco venda")||t.startsWith("pagina ")||t.includes("ativar o windows");
+}
+function agruparLinhas(itens){
+ const byY=new Map();
+ for(const it of itens){const y=Math.round(it.y/2)*2;if(!byY.has(y))byY.set(y,[]);byY.get(y).push(it);}
+ return Array.from(byY.entries()).sort((a,b)=>b[0]-a[0]).map(([y,arr])=>({y,arr:arr.sort((a,b)=>a.x-b.x)}));
+}
+function detectarColunas(itens){
+ const arr=itens.map(i=>({...i,n:norm(i.str)}));
+ const xProduto=(arr.find(i=>i.n==="produto")||{}).x;
+ const xCodigo=(arr.find(i=>i.n.includes("codigo"))||arr.find(i=>i.n.includes("barras"))||{}).x;
+ const xCusto=(arr.find(i=>i.n.includes("custo"))||{}).x;
+ const xVenda=(arr.find(i=>i.n.includes("preco"))||arr.find(i=>i.n.includes("venda"))||{}).x;
+ if(isFinite(xCodigo)&&isFinite(xCusto)&&isFinite(xVenda))return{produto:isFinite(xProduto)?xProduto:0,codigo:xCodigo,custo:xCusto,venda:xVenda};
+ return null;
+}
+function textoLinha(arr){return arr.map(i=>i.str).join(" ").replace(/\s+/g," ").trim();}
+function extrairProdutosPagina(itens){
+ const linhas=agruparLinhas(itens),cab=detectarColunas(itens);
+ let produtosPag=[],ignoradas=0,totalLinhas=0;
+ for(const linhaObj of linhas){
+   totalLinhas++;
+   const arr=linhaObj.arr,texto=textoLinha(arr);
+   if(ehCabecalhoOuLixo(texto)){ignoradas++;continue;}
+   let item=cab?extrairPorPosicao(arr,cab):null;
+   if(!item||!item.produto||!item.codigo||item.custoTxt===""||item.vendaTxt==="")item=extrairPorRegex(texto);
+   if(!item||!item.produto||!item.codigo||item.codigo.length<1){ignoradas++;continue;}
+   const custo=parsePrice(item.custoTxt),venda=parsePrice(item.vendaTxt);
+   if(!isFinite(custo)||!isFinite(venda)||venda<=0){ignoradas++;continue;}
+   produtosPag.push({produto:item.produto.replace(/\s+/g," ").trim(),codigo:item.codigo,custo,venda,conferido:false,updatedAt:new Date().toISOString()});
+ }
+ return{produtos:produtosPag,ignoradas,totalLinhas};
+}
+function extrairPorPosicao(arr,cab){
+ const colProduto=[],colCodigo=[],colCusto=[],colVenda=[];
+ for(const it of arr){
+   const mid=it.x;
+   if(mid<cab.codigo-4)colProduto.push(it.str);
+   else if(mid<cab.custo-4)colCodigo.push(it.str);
+   else if(mid<cab.venda-4)colCusto.push(it.str);
+   else colVenda.push(it.str);
+ }
+ const produto=colProduto.join(" ").trim();
+ const codigo=onlyDigits(colCodigo.join(""));
+ const custoTxt=colCusto.join(" ").replace(/\s+/g," ").trim();
+ const vendaTxt=colVenda.join(" ").replace(/\s+/g," ").trim();
+ if(!codigo||!/[0-9]/.test(custoTxt)||!/[0-9]/.test(vendaTxt))return null;
+ return{produto,codigo,custoTxt,vendaTxt};
+}
+function extrairPorRegex(texto){
+ let t=texto.replace(/\s+/g," ").trim().replace(/R\$\s*/gi,"R$ ");
+ let m=t.match(/^(.+?)\s+([0-9]{1,14})\s+R\$\s*([0-9]+(?:[.,][0-9]{2})?)\s+R\$\s*([0-9]+(?:[.,][0-9]{2})?)\s*$/i);
+ if(m)return{produto:m[1],codigo:onlyDigits(m[2]),custoTxt:m[3],vendaTxt:m[4]};
+ m=t.match(/^(.+?)\s+([0-9]{1,14})\s+([0-9]+[,\.][0-9]{2})\s+([0-9]+[,\.][0-9]{2})\s*$/i);
+ if(m)return{produto:m[1],codigo:onlyDigits(m[2]),custoTxt:m[3],vendaTxt:m[4]};
+ m=t.match(/^(.+?)\s{1,}([0-9]{1,14})\s{1,}(?:R\$\s*)?([0-9.,]+)\s{1,}(?:R\$\s*)?([0-9.,]+)\s*$/i);
+ if(m&&m[1]&&m[2]&&m[3]&&m[4])return{produto:m[1],codigo:onlyDigits(m[2]),custoTxt:m[3],vendaTxt:m[4]};
+ return null;
+}
+function gravarImportacao(novos,ignoradas,totalLinhas,msgId,debug){
+ const debugBox=document.getElementById("debugBox");
+ debugBox.style.display="block";
+ debugBox.textContent=(debug||[]).join("\n")+`\nLinhas analisadas: ${totalLinhas}\nLinhas ignoradas: ${ignoradas}\nProdutos encontrados: ${novos.length}`;
+ if(!novos.length){msg(msgId,"Nenhum produto foi encontrado. Confirme o layout: Produto | Codigo de Barras | Custo Com Imposto | Preco Venda.","err");return;}
+ const mapa=new Map(produtos.map(p=>[p.codigo,p]));
+ let atualizados=0,adicionados=0;
+ for(const item of novos){const antigo=mapa.get(item.codigo);if(antigo){item.conferido=!!antigo.conferido;atualizados++;}else adicionados++;mapa.set(item.codigo,item);}
+ produtos=Array.from(mapa.values()).sort((a,b)=>a.produto.localeCompare(b.produto));
+ save();
+ msg(msgId,`${novos.length} produtos importados. ${adicionados} novos, ${atualizados} atualizados. Base atual: ${produtos.length} itens.`,"ok");
+}
+
+function salvarManual(){
+ const item={produto:document.getElementById("mProduto").value.trim(),codigo:onlyDigits(document.getElementById("mCodigo").value),custo:parsePrice(document.getElementById("mCusto").value),venda:parsePrice(document.getElementById("mVenda").value),conferido:false,updatedAt:new Date().toISOString()};
+ if(!item.produto||!item.codigo){msg("msgImport","Informe produto e código.","err");return;}
+ const idx=produtos.findIndex(p=>p.codigo===item.codigo);
+ if(idx>=0){item.conferido=produtos[idx].conferido;produtos[idx]=item}else produtos.push(item);
+ produtos.sort((a,b)=>a.produto.localeCompare(b.produto));save();
+ ["mProduto","mCodigo","mCusto","mVenda"].forEach(id=>document.getElementById(id).value="");
+ msg("msgImport","Item salvo/atualizado com sucesso.","ok");
+}
+function buscar(){
+ const q=document.getElementById("searchInput").value.trim(),result=document.getElementById("result");
+ if(!q){ultimoEncontrado=null;result.className="product-card notfound";result.innerHTML='<div><div class="prod-name">DIGITE OU LEIA O CÓDIGO</div><div class="prod-code">Busca por produto ou código de barras</div></div>';return;}
+ const nq=norm(q),dq=onlyDigits(q);
+ let encontrados=produtos.filter(p=>(dq&&p.codigo.includes(dq))||norm(p.produto).includes(nq));
+ if(dq&&encontrados.length)encontrados.sort((a,b)=>(a.codigo===dq?-1:0)-(b.codigo===dq?-1:0));
+ const p=encontrados[0];
+ if(!p){ultimoEncontrado=null;result.className="product-card notfound";result.innerHTML='<div><div class="prod-name">PRODUTO NÃO ENCONTRADO</div><div class="prod-code">Verifique código, descrição ou importe a base correta.</div></div>';return;}
+ ultimoEncontrado=p;const pr=splitPreco(p.venda);result.className="product-card";
+ result.innerHTML=`<div><div class="prod-name">${escapeHtml(p.produto)}</div><div class="prod-code">CÓDIGO: ${escapeHtml(p.codigo)} ${p.conferido?" • ✓ CONFERIDO":""}</div></div><div class="price-row"><div class="sale-price">${pr.inteiro}<small>,${pr.cents}</small></div><div class="cost"><span>Custo</span><strong>${money(p.custo)}</strong></div></div>`;
+}
+function marcarConferido(){if(!ultimoEncontrado){msg("msgConsulta","Nenhum produto selecionado para conferir.","err");return;}const p=produtos.find(x=>x.codigo===ultimoEncontrado.codigo);if(p){p.conferido=true;p.conferidoEm=new Date().toISOString();save();buscar();msg("msgConsulta","Produto marcado como conferido.","ok");}}
+function baixarBackup(){downloadBlob(JSON.stringify({versao:1,tipo:"online-pwa",layout:"Produto|Codigo de Barras|Custo Com Imposto|Preco Venda",geradoEm:new Date().toISOString(),produtos},null,2),`backup-coletor-preco-online-${new Date().toISOString().slice(0,10)}.json`,"application/json");msg("msgBase","Backup gerado com sucesso.","ok");}
+function restaurarBackup(ev){const file=ev.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const data=JSON.parse(reader.result);const arr=Array.isArray(data)?data:data.produtos;if(!Array.isArray(arr))throw new Error("Formato inválido");produtos=arr.map(p=>({produto:String(p.produto||"").trim(),codigo:onlyDigits(p.codigo),venda:parsePrice(p.venda),custo:parsePrice(p.custo),conferido:!!p.conferido,updatedAt:p.updatedAt||new Date().toISOString()})).filter(p=>p.produto&&p.codigo);produtos.sort((a,b)=>a.produto.localeCompare(b.produto));save();msg("msgBase",`Backup restaurado: ${produtos.length} itens.`,"ok")}catch(e){msg("msgBase","Erro ao restaurar backup JSON.","err")}};reader.readAsText(file,"UTF-8");}
+function exportarTxt(){const linhas=["Produto\tCodigo de Barras\tCusto Com Imposto\tPreco Venda"].concat(produtos.map(p=>`${p.produto}\t${p.codigo}\t${String(p.custo).replace(".",",")}\t${String(p.venda).replace(".",",")}`));downloadBlob(linhas.join("\n"),`base-coletor-preco-online-${new Date().toISOString().slice(0,10)}.txt`,"text/plain;charset=utf-8");msg("msgBase","TXT exportado com sucesso.","ok");}
+function apagarBase(){if(!confirm("Deseja realmente apagar toda a base local?"))return;if(!confirm("Confirme novamente: essa ação não pode ser desfeita sem backup."))return;apagarProdutosIndexedDB().then(()=>{localStorage.removeItem(META_KEY);produtos=[];updateStatus();renderLista();msg("msgBase","Base apagada.","ok");}).catch(()=>msg("msgBase","Erro ao apagar base IndexedDB.","err"));}
+function renderLista(){const el=document.getElementById("lista");if(!el)return;const f=norm(document.getElementById("filterList")?.value||""),fd=onlyDigits(f);const arr=produtos.filter(p=>!f||norm(p.produto).includes(f)||p.codigo.includes(fd));if(!arr.length){el.innerHTML='<div class="item"><strong>Nenhum item para exibir</strong><small>Importe a base primeiro.</small></div>';return;}el.innerHTML=arr.map(p=>`<div class="item" onclick="selecionarDaLista('${p.codigo}')"><div><strong>${escapeHtml(p.produto)}</strong><small>${escapeHtml(p.codigo)} ${p.conferido?' • conferido':''}</small></div><div class="mini-price">${money(p.venda)}</div></div>`).join("");}
+function selecionarDaLista(cod){document.getElementById("searchInput").value=cod;document.querySelectorAll(".tab")[0].click();buscar();}
+function downloadBlob(content,filename,type){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},1000);}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[m]));}
+
+/* Scanner */
+function temBarcodeDetector(){return "BarcodeDetector" in window;}
+function temZXing(){return typeof ZXing!=="undefined";}
+function criarDetectorNativo(){if(!temBarcodeDetector())return null;try{return new BarcodeDetector({formats:["ean_13","ean_8","code_128","upc_a","upc_e","code_39","itf","codabar"]});}catch(e){try{return new BarcodeDetector();}catch(err){return null;}}}
+function abrirLeitor(){
+  const overlay=document.getElementById("readerOverlay"),video=document.getElementById("video"),hint=document.getElementById("cameraHint");
+  overlay.style.display="flex";video.style.display="none";hint.textContent=window.isSecureContext?"Online seguro: use Câmera ao vivo ou tire/anexe foto.":"Abra em HTTPS para câmera ao vivo. Também é possível tirar/anexar foto.";
+}
+function tirarFotoCodigo(){const input=document.getElementById("barcodeImageInput");input.value="";input.click();}
+async function abrirCameraAoVivo(){
+  const hint=document.getElementById("cameraHint"),video=document.getElementById("video");
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){hint.textContent="Este navegador não disponibiliza câmera ao vivo. Use foto/imagem.";msg("msgConsulta","Câmera ao vivo indisponível. Use foto/imagem.","err");return;}
+  if(!window.isSecureContext){hint.textContent="Câmera bloqueada: hospede em HTTPS para liberar. Use foto/imagem como alternativa.";msg("msgConsulta","Câmera ao vivo exige HTTPS. Use foto/imagem ou hospede em HTTPS.","err");return;}
+  if(!temBarcodeDetector()&&!temZXing()){hint.textContent="Leitor automático não carregado. Use leitor físico ou digitação.";msg("msgConsulta","Leitor automático não carregado.","err");return;}
+  try{
+    video.style.display="block";
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false});
+    video.srcObject=stream;await video.play();
+    hint.textContent="Aponte a câmera para o código de barras.";
+    if(temBarcodeDetector()){detector=criarDetectorNativo();autoScanNativo();}else autoScanZXingVideo();
+  }catch(e){video.style.display="none";if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}hint.textContent="Permissão negada ou câmera indisponível. Use foto/imagem.";msg("msgConsulta","Câmera não liberada. Use foto/imagem ou leitor físico.","err");}
+}
+async function autoScanNativo(){if(!stream||!detector)return;try{const video=document.getElementById("video");if(video.readyState>=2){const codes=await detector.detect(video);if(codes&&codes.length){usarCodigo(codes[0].rawValue||codes[0].rawValueText||codes[0].displayValue||"");return;}}}catch(e){}if(stream)requestAnimationFrame(autoScanNativo);}
+async function autoScanZXingVideo(){if(!stream||!temZXing())return;try{const video=document.getElementById("video"),canvas=document.getElementById("barcodeCanvas");if(video.readyState>=2){canvas.width=video.videoWidth||1280;canvas.height=video.videoHeight||720;canvas.getContext("2d").drawImage(video,0,0,canvas.width,canvas.height);const codigo=await decodificarCanvasZXing(canvas);if(codigo){usarCodigo(codigo);return;}}}catch(e){}if(stream)setTimeout(autoScanZXingVideo,450);}
+async function lerCodigoImagem(ev){
+ const file=ev.target.files&&ev.target.files[0]; if(!file)return;
+ msg("msgConsulta","Processando imagem do código...","info");
+ try{
+  const img=await carregarImagemArquivo(file),canvas=document.getElementById("barcodeCanvas");
+  desenharImagemNoCanvas(img,canvas);
+  let codigo="";
+  if(temZXing())codigo=await decodificarCanvasZXing(canvas);
+  if(!codigo&&temBarcodeDetector())codigo=await decodificarCanvasNativo(canvas);
+  if(codigo){usarCodigo(codigo);msg("msgConsulta","Código lido com sucesso.","ok");}
+  else msg("msgConsulta","Código não reconhecido na foto. Aproxime, foque e tente novamente.","err");
+ }catch(e){msg("msgConsulta","Erro ao processar imagem do código.","err");}
+ finally{ev.target.value="";}
+}
+function carregarImagemArquivo(file){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error("imagem_invalida"));img.src=URL.createObjectURL(file);});}
+function desenharImagemNoCanvas(img,canvas){const max=1800;let w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;if(w>max||h>max){const r=Math.min(max/w,max/h);w=Math.round(w*r);h=Math.round(h*r);}canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");ctx.clearRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);}
+async function decodificarCanvasNativo(canvas){const det=criarDetectorNativo();if(!det)return"";try{const codes=await det.detect(canvas);if(codes&&codes.length)return onlyDigits(codes[0].rawValue||codes[0].rawValueText||codes[0].displayValue||"");}catch(e){}return"";}
+async function decodificarCanvasZXing(canvas){if(!temZXing())return"";try{const dataUrl=canvas.toDataURL("image/png"),img=document.createElement("img");img.src=dataUrl;await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;});const reader=new ZXing.BrowserMultiFormatReader();const result=await reader.decodeFromImageElement(img);if(result&&result.text)return onlyDigits(result.text);}catch(e){}return"";}
+function usarCodigo(codigo){codigo=onlyDigits(codigo);fecharLeitor();if(!codigo){msg("msgConsulta","Código lido vazio. Tente novamente.","err");return;}document.getElementById("searchInput").value=codigo;buscar();}
+function fecharLeitor(){const overlay=document.getElementById("readerOverlay"),video=document.getElementById("video");if(overlay)overlay.style.display="none";if(video){video.pause();video.srcObject=null;video.style.display="none";}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}detector=null;}
+
+document.addEventListener("keydown",e=>{if(e.key==="Enter")buscar()});
+load();
+</script>
+</body>
+</html>
